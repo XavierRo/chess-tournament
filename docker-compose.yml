@@ -1,0 +1,30 @@
+version: "3.8"
+
+services:
+  backend:
+    build: ./backend
+    container_name: cirad-chess-api
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./data/tournament.db
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-changeme-super-secret-token}
+      - LICHESS_CLIENT_ID=${LICHESS_CLIENT_ID:-cirad-chess-app}
+      - LICHESS_CLIENT_SECRET=${LICHESS_CLIENT_SECRET:-}
+      - LICHESS_REDIRECT_URI=${LICHESS_REDIRECT_URI:-http://localhost:3000/auth/callback}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+      - SECRET_KEY=${SECRET_KEY:-change-this-to-a-random-secret-key}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: cirad-chess-ui
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_API_URL=${API_URL:-http://localhost:8000}
+    depends_on:
+      - backend
+    restart: unless-stopped

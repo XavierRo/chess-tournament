@@ -1,0 +1,217 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session, joinedload
+from datetime import datetime, timezone
+from app.database import get_db
+from app.models import Player, Round, Pairing, PairingStatus, PairingResult, RoundStatus
+from app.schemas import (
+    RoundOut, PairingOut, ResultSubmit, TournamentStats,
+    MyTournament, MyGameHistory, PlayerOut,
+)
+from app.auth import get_current_player
+
+router = APIRouter(prefix="/rounds", tags=["rounds"])
+
+
+@router.get("/", response_model=list[RoundOut])
+def list_rounds(db: Session = Depends(get_db)):
+    """List all rounds with their pairings."""
+    rounds = (
+        db.query(Round)
+        .options(
+            joinedload(Round.pairings)
+            .joinedload(Pairing.white_player),
+            joinedload(Round.pairings)
+            .joinedload(Pairing.black_player),
+        )
+        .order_by(Round.round_number)
+        .all()
+    )
+    return rounds
+
+
+@router.get("/{round_number}", response_model=RoundOut)
+def get_round(round_number: int, db: Session = Depends(get_db)):
+    """Get a specific round with pairings."""
+    rnd = (
+        db.query(Round)
+        .options(
+            joinedload(Round.pairings)
+            .joinedload(Pairing.white_player),
+            joinedload(Round.pairings)
+            .joinedload(Pairing.black_player),
+        )
+        .filter(Round.round_number == round_number)
+        .first()
+    )
+    if not rnd:
+        raise HTTPException(status_code=404, detail="Round not found")
+    return rnd
+
+
+@router.post("/{round_number}/pairings/{pairing_id}/result")
+def submit_result(
+    round_number: int,
+    pairing_id: int,
+    data: ResultSubmit,
+    db: Session = Depends(get_db),
+    player: Player = Depends(get_current_player),
+):
+    """Submit a game result (by a player)."""
+    pairing = (
+        db.query(Pairing)
+        .join(Round)
+        .filter(Round.round_number == round_number, Pairing.id == pairing_id)
+        .first()
+    )
+    if not pairing:
+        raise HTTPException(status_code=404, detail="Pairing not found")
+
+    # Check the player is part of this pairing
+    if player.id != pairing.white_player_id and player.id != pairing.black_player_id:
+        raise HTTPException(status_code=403, detail="You are not part of this pairing")
+
+    # Check pairing is still open
+    if pairing.status not in (PairingStatus.PLAYING.value, PairingStatus.PENDING.value):
+        raise HTTPException(status_code=400, detail="Result already validated")
+
+    # Validate result value
+    valid_results = ["1-0", "0-1", "½-½"]
+    if data.result not in valid_results:
+        raise HTTPException(status_code=400, detail=f"Invalid result. Must be one of: {valid_results}")
+
+    pairing.result = data.result
+    pairing.status = PairingStatus.PENDING.value
+    pairing.is_otb = data.is_otb
+    pairing.game_url = data.game_url
+    pairing.submitted_by = player.lichess_username
+    pairing.submitted_at = datetime.now(timezone.utc)
+
+    db.commit()
+    return {"message": "Result submitted, pending admin validation"}
+
+
+@router.get("/stats/tournament", response_model=TournamentStats)
+def get_tournament_stats(db: Session = Depends(get_db)):
+    """Get tournament-wide statistics."""
+    total_players = db.query(Player).count()
+    active_players = db.query(Player).filter(Player.is_active == True).count()
+
+    current_round_obj = (
+        db.query(Round)
+        .filter(Round.status == RoundStatus.ACTIVE.value)
+        .first()
+    )
+    current_round = current_round_obj.round_number if current_round_obj else None
+    total_rounds = db.query(Round).count()
+    if total_rounds == 0:
+        total_rounds = 7  # default
+
+    games_played = (
+        db.query(Pairing)
+        .filter(Pairing.status == PairingStatus.VALIDATED.value)
+        .count()
+    )
+    pending = (
+        db.query(Pairing)
+        .filter(Pairing.status == PairingStatus.PENDING.value)
+        .count()
+    )
+
+    return TournamentStats(
+        total_players=total_players,
+        active_players=active_players,
+        current_round=current_round,
+        total_rounds=total_rounds,
+        games_played=games_played,
+        pending_validations=pending,
+    )
+
+
+@router.get("/my/tournament", response_model=MyTournament)
+def get_my_tournament(
+    db: Session = Depends(get_db),
+    player: Player = Depends(get_current_player),
+):
+    """Get the current player's tournament overview."""
+    # Calculate stats
+    wins = 0
+    draws = 0
+    losses = 0
+    whites = 0
+    blacks = 0
+    history: list[MyGameHistory] = []
+    current_pairing = None
+
+    all_pairings = (
+        db.query(Pairing)
+        .options(
+            joinedload(Pairing.white_player),
+            joinedload(Pairing.black_player),
+            joinedload(Pairing.round),
+        )
+        .filter(
+            (Pairing.white_player_id == player.id) |
+            (Pairing.black_player_id == player.id)
+        )
+        .all()
+    )
+
+    for p in sorted(all_pairings, key=lambda x: x.round.round_number):
+        is_white = p.white_player_id == player.id
+        color = "white" if is_white else "black"
+
+        if is_white:
+            whites += 1
+            opponent = p.black_player
+        else:
+            blacks += 1
+            opponent = p.white_player
+
+        # Skip bye pairings for history
+        if p.status == PairingStatus.BYE.value:
+            wins += 1  # bye = 1 point
+            continue
+
+        if not opponent:
+            continue
+
+        # Count results
+        if p.status == PairingStatus.VALIDATED.value and p.result:
+            if p.result == PairingResult.DRAW.value:
+                draws += 1
+            elif (p.result == PairingResult.WHITE_WINS.value and is_white) or \
+                 (p.result == PairingResult.BLACK_WINS.value and not is_white):
+                wins += 1
+            else:
+                losses += 1
+
+        # Current pairing (active round, still playing)
+        if p.round.status == RoundStatus.ACTIVE.value and p.status == PairingStatus.PLAYING.value:
+            current_pairing = p
+
+        history.append(MyGameHistory(
+            round_number=p.round.round_number,
+            opponent_name=opponent.name,
+            opponent_lichess=opponent.lichess_username,
+            opponent_rating=opponent.lichess_rating,
+            color=color,
+            result=p.result,
+            status=p.status,
+            is_otb=p.is_otb,
+            game_url=p.game_url,
+        ))
+
+    player_out = PlayerOut.model_validate(player)
+    player_out.score = player.score
+
+    return MyTournament(
+        player=player_out,
+        score=player.score,
+        wins=wins,
+        draws=draws,
+        losses=losses,
+        whites_count=whites,
+        blacks_count=blacks,
+        current_pairing=current_pairing,
+        history=history,
+    )
