@@ -804,10 +804,33 @@ export default function App() {
                   <div style={{ fontSize: 11, color: th.textFaint, marginTop: 4 }}>{L.importCsvDesc}</div>
                   {showCsvImport && (
                     <div style={{ marginTop: 12 }}>
+                      {/* File picker */}
+                      <div style={{ marginBottom: 12 }}>
+                        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 16px", background: th.bgHover, border: `1px solid ${th.borderLight}`, borderRadius: 8, cursor: "pointer", fontSize: 12, fontWeight: 600, color: th.text }}>
+                          📎 {lang === "fr" ? "Charger un fichier CSV" : "Load CSV file"}
+                          <input type="file" accept=".csv,.txt" style={{ display: "none" }} onChange={e => {
+                            const file = e.target.files[0];
+                            if (file) {
+                              const reader = new FileReader();
+                              reader.onload = (ev) => setCsvContent(ev.target.result);
+                              reader.readAsText(file);
+                            }
+                          }} />
+                        </label>
+                      </div>
+                      {/* Or paste */}
+                      <div style={{ fontSize: 10, color: th.textFaint, marginBottom: 6 }}>
+                        {lang === "fr" ? "Ou coller le contenu CSV ci-dessous :" : "Or paste CSV content below:"}
+                      </div>
                       <textarea value={csvContent} onChange={e => setCsvContent(e.target.value)}
                         placeholder={"name,lichess_username,email\nJean Dupont,JeanD34,jean@cirad.fr"}
                         rows={6} style={{ ...input, resize: "vertical", lineHeight: 1.6 }} />
-                      <Btn bg={th.accent} color="#fff" border={th.accent} onClick={handleImportCsv} style={{ marginTop: 10 }}>📤 Importer</Btn>
+                      {csvContent && (
+                        <div style={{ fontSize: 10, color: th.textMuted, marginTop: 4 }}>
+                          {csvContent.trim().split("\n").length - 1} {lang === "fr" ? "joueur(s) détecté(s)" : "player(s) detected"}
+                        </div>
+                      )}
+                      <Btn bg={th.accent} color="#fff" border={th.accent} onClick={handleImportCsv} disabled={!csvContent.trim()} style={{ marginTop: 10, width: "100%" }}>📤 Importer</Btn>
                     </div>
                   )}
                 </Card>

@@ -91,7 +91,21 @@ class ApiClient {
 
   // ── Admin ──
   addPlayer(data) { return this.post("/admin/players", data, true); }
-  importCsv(csvText) { return this.post("/admin/players/import-csv", csvText, true); }
+  async importCsv(csvText) {
+    const formData = new FormData();
+    const blob = new Blob([csvText], { type: "text/csv" });
+    formData.append("file", blob, "players.csv");
+    const res = await fetch(`${API_URL}/api/admin/players/import-csv`, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${this.adminToken}` },
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(err.detail || "API error");
+    }
+    return res.json();
+  }
   togglePlayerActive(id) { return this.patch(`/admin/players/${id}/toggle-active`, null, true); }
   deletePlayer(id) { return this.del(`/admin/players/${id}`, true); }
 
