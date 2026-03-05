@@ -41,6 +41,9 @@ const translations = {
     resultSubmitted: "Résultat soumis, en attente de validation",
     noCurrentMatch: "Pas de match en cours pour cette ronde.",
     poweredBy: "PROPULSÉ PAR",
+    standings: "Classement", buchholz: "Buchholz", performance: "Performance",
+    gamesPlayedShort: "Parties", showStandings: "Afficher le classement aux joueurs",
+    standingsHidden: "Le classement n'est pas encore visible. L'administrateur l'activera prochainement.",
   },
   en: {
     dashboard: "Dashboard", mytournament: "My tournament", pairings: "Pairings",
@@ -84,6 +87,9 @@ const translations = {
     resultSubmitted: "Result submitted, pending admin validation",
     noCurrentMatch: "No current match for this round.",
     poweredBy: "POWERED BY",
+    standings: "Standings", buchholz: "Buchholz", performance: "Performance",
+    gamesPlayedShort: "Games", showStandings: "Show standings to players",
+    standingsHidden: "Standings are not visible yet. The administrator will enable them soon.",
   },
 };
 

@@ -21,5 +21,5 @@ def get_db():
 
 
 def init_db():
-    from app.models import Player, Round, Pairing  # noqa
+    from app.models import Player, Round, Pairing, TournamentSettings  # noqa
     Base.metadata.create_all(bind=engine)

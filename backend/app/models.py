@@ -126,3 +126,11 @@ class Pairing(Base):
     round = relationship("Round", back_populates="pairings")
     white_player = relationship("Player", foreign_keys=[white_player_id], back_populates="white_pairings")
     black_player = relationship("Player", foreign_keys=[black_player_id], back_populates="black_pairings")
+
+
+class TournamentSettings(Base):
+    __tablename__ = "tournament_settings"
+
+    id = Column(Integer, primary_key=True, default=1)
+    show_standings = Column(Boolean, default=False)
+

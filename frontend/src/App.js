@@ -57,6 +57,8 @@ export default function App() {
   const [myTournament, setMyTournament] = useState(null);
   const [pendingResults, setPendingResults] = useState([]);
   const [selectedRound, setSelectedRound] = useState(1);
+  const [standings, setStandings] = useState(null);
+  const [tournamentSettings, setTournamentSettings] = useState(null);
 
   // Form state
   const [isOtb, setIsOtb] = useState(false);
@@ -102,9 +104,17 @@ export default function App() {
     try { setPendingResults(await api.getPendingResults()); } catch (e) { console.error(e); }
   }, [adminMode]);
 
+  const loadStandings = useCallback(async () => {
+    try { setStandings(await api.getStandings()); } catch (e) { console.error(e); }
+  }, []);
+
+  const loadSettings = useCallback(async () => {
+    try { setTournamentSettings(await api.getSettings()); } catch (e) { console.error(e); }
+  }, []);
+
   useEffect(() => {
-    loadStats(); loadRounds(); loadPlayers();
-  }, [loadStats, loadRounds, loadPlayers]);
+    loadStats(); loadRounds(); loadPlayers(); loadSettings(); loadStandings();
+  }, [loadStats, loadRounds, loadPlayers, loadSettings, loadStandings]);
 
   useEffect(() => { loadMyTournament(); }, [loadMyTournament]);
   useEffect(() => { loadPending(); }, [loadPending]);
@@ -217,6 +227,15 @@ export default function App() {
     } catch (e) { showMsg("error", e.message); }
   };
 
+  const handleToggleStandings = async () => {
+    try {
+      const res = await api.toggleStandings();
+      setTournamentSettings(res);
+      loadStandings();
+      showMsg("success", res.show_standings ? "Standings visible" : "Standings hidden");
+    } catch (e) { showMsg("error", e.message); }
+  };
+
   // ── Derived data ──
 
   const currentRound = rounds.find(r => r.status === "active");
@@ -234,10 +253,13 @@ export default function App() {
       .map(p => ({ ...p, round_number: r.round_number }))
   );
 
+  const standingsVisible = standings?.visible || adminMode;
+
   const tabList = [
     { id: "dashboard", label: L.dashboard, icon: "♟" },
     ...(player ? [{ id: "mytournament", label: L.mytournament, icon: "♚" }] : []),
     { id: "pairings", label: L.pairings, icon: "⚔" },
+    ...(standingsVisible ? [{ id: "standings", label: L.standings, icon: "🏆" }] : []),
     { id: "players", label: L.players, icon: "👥" },
     ...(adminMode ? [{ id: "admin", label: L.admin, icon: "⚙" }] : []),
   ];
@@ -648,6 +670,96 @@ export default function App() {
           </div>
         )}
 
+        {/* ═══════ STANDINGS ═══════ */}
+        {activeTab === "standings" && (
+          <div>
+            {/* Admin toggle */}
+            {adminMode && (
+              <div style={{ marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 12, fontWeight: 600, padding: "10px 16px", background: th.bgCard, border: `1px solid ${th.border}`, borderRadius: 8 }}>
+                  <input type="checkbox" checked={tournamentSettings?.show_standings || false} onChange={handleToggleStandings} style={{ width: 18, height: 18, accentColor: th.accent, cursor: "pointer" }} />
+                  👁 {L.showStandings}
+                </label>
+                {tournamentSettings?.show_standings && <span style={{ fontSize: 11, color: th.green }}>✓ {L.standings} visible</span>}
+                {!tournamentSettings?.show_standings && <span style={{ fontSize: 11, color: th.yellow }}>⚠ {L.standings} hidden</span>}
+              </div>
+            )}
+
+            {standings?.visible ? (
+              <Card th={th}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                  <thead>
+                    <tr style={{ background: th.bgAlt }}>
+                      {["#", L.player, L.score, L.wins, L.buchholz, L.performance, L.gamesPlayedShort].map(h => (
+                        <th key={h} style={{ padding: "14px 16px", textAlign: h === L.player ? "left" : "center", fontSize: 10, color: th.textFaint, letterSpacing: "1px", textTransform: "uppercase", borderBottom: `1px solid ${th.border}`, fontWeight: 700 }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(standings?.standings || []).map((row, i) => {
+                      const isMe = player && row.player.lichess_username === player.lichess_username;
+                      return (
+                        <tr key={row.player.id} style={{
+                          borderBottom: `1px solid ${th.borderLight}`,
+                          background: isMe ? th.accentBg : i % 2 === 0 ? "transparent" : th.bgHover,
+                          borderLeft: isMe ? `3px solid ${th.accent}` : "3px solid transparent",
+                        }}>
+                          <td style={{ padding: "14px 16px", textAlign: "center" }}>
+                            <span style={{
+                              fontWeight: 800, fontSize: 16,
+                              color: row.rank === 1 ? "#fbbf24" : row.rank === 2 ? "#94a3b8" : row.rank === 3 ? "#b45309" : th.textFaint,
+                            }}>
+                              {row.rank <= 3 ? ["🥇","🥈","🥉"][row.rank - 1] : row.rank}
+                            </span>
+                          </td>
+                          <td style={{ padding: "14px 16px" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                              <div style={{ width: 32, height: 32, borderRadius: "50%", background: `hsl(${row.player.id * 36}, 40%, ${theme === "dark" ? 25 : 65}%)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, flexShrink: 0, color: "#fff" }}>
+                                {row.player.name[0]}
+                              </div>
+                              <div>
+                                <div style={{ fontWeight: isMe ? 800 : 600, color: isMe ? th.accent : th.text }}>
+                                  {row.player.name} {isMe && <span style={{ fontSize: 10, color: `${th.accent}80` }}>({L.you})</span>}
+                                </div>
+                                <div style={{ fontSize: 10, color: th.textFaint }}>{row.player.lichess_rating} Elo</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td style={{ padding: "14px 16px", textAlign: "center" }}>
+                            <span style={{ fontSize: 20, fontWeight: 800, color: row.score >= row.games_played * 0.7 ? th.green : row.score >= row.games_played * 0.4 ? th.yellow : th.red }}>
+                              {row.score}
+                            </span>
+                          </td>
+                          <td style={{ padding: "14px 16px", textAlign: "center", fontWeight: 700, color: th.green }}>{row.wins}</td>
+                          <td style={{ padding: "14px 16px", textAlign: "center" }}>
+                            <span style={{ fontWeight: 600, color: th.textMuted }}>{row.buchholz.toFixed(1)}</span>
+                          </td>
+                          <td style={{ padding: "14px 16px", textAlign: "center" }}>
+                            <span style={{
+                              fontWeight: 700,
+                              color: row.performance > row.player.lichess_rating ? th.green : row.performance < row.player.lichess_rating ? th.red : th.textMuted,
+                            }}>
+                              {row.performance}
+                              {row.performance > row.player.lichess_rating && <span style={{ fontSize: 10 }}> ↑</span>}
+                              {row.performance < row.player.lichess_rating && <span style={{ fontSize: 10 }}> ↓</span>}
+                            </span>
+                          </td>
+                          <td style={{ padding: "14px 16px", textAlign: "center", color: th.textFaint }}>{row.games_played}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </Card>
+            ) : (
+              <Card th={th} style={{ padding: 40, textAlign: "center" }}>
+                <div style={{ fontSize: 40, marginBottom: 16 }}>🏆</div>
+                <div style={{ color: th.textFaint, fontSize: 13 }}>{L.standingsHidden}</div>
+              </Card>
+            )}
+          </div>
+        )}
+
         {/* ═══════ PLAYERS ═══════ */}
         {activeTab === "players" && (
           <div>
@@ -768,6 +880,13 @@ export default function App() {
                 <Card th={th} style={{ padding: 20, marginBottom: 20 }}>
                   <SectionTitle color={th.textMuted}>{L.actions}</SectionTitle>
                   <div style={{ marginTop: 16 }}>
+                    {/* Standings toggle */}
+                    <div style={{ marginBottom: 12, padding: "12px 16px", background: th.bgHover, border: `1px solid ${th.borderLight}`, borderRadius: 8 }}>
+                      <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 12, fontWeight: 600 }}>
+                        <input type="checkbox" checked={tournamentSettings?.show_standings || false} onChange={handleToggleStandings} style={{ width: 18, height: 18, accentColor: th.accent, cursor: "pointer" }} />
+                        🏆 {L.showStandings}
+                      </label>
+                    </div>
                     <Btn bg={th.bgHover} color={th.text} border={th.borderLight} onClick={handleInitRounds} style={{ width: "100%", marginBottom: 8, textAlign: "left", display: "flex", alignItems: "center", gap: 12 }}>
                       <span style={{ fontSize: 18 }}>📋</span>
                       <div><div>{L.initRounds}</div><div style={{ fontSize: 10, color: th.textFaint, fontWeight: 400 }}>{L.initRoundsDesc}</div></div>

@@ -6,10 +6,10 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from app.database import get_db
-from app.models import Player, Round, Pairing, PairingStatus, PairingResult, RoundStatus
+from app.models import Player, Round, Pairing, PairingStatus, PairingResult, RoundStatus, TournamentSettings
 from app.schemas import (
     PlayerCreate, PlayerOut, RoundCreate, RoundOut,
-    AdminResultSubmit, PairingOut,
+    AdminResultSubmit, PairingOut, TournamentSettingsOut,
 )
 from app.auth import require_admin
 from app.swiss import generate_pairings
@@ -408,3 +408,19 @@ async def import_lichess_results(round_number: int, db: Session = Depends(get_db
         "not_found": len(not_found),
         "missing": not_found,
     }
+
+
+# ── Settings ──
+
+@router.post("/settings/toggle-standings", response_model=TournamentSettingsOut)
+def toggle_standings(db: Session = Depends(get_db)):
+    """Toggle standings visibility for players."""
+    s = db.query(TournamentSettings).first()
+    if not s:
+        s = TournamentSettings(id=1, show_standings=True)
+        db.add(s)
+    else:
+        s.show_standings = not s.show_standings
+    db.commit()
+    db.refresh(s)
+    return s

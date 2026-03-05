@@ -131,3 +131,31 @@ class MyTournament(BaseModel):
     blacks_count: int
     current_pairing: Optional[PairingOut] = None
     history: list[MyGameHistory] = []
+
+
+# ── Standings ──
+
+class StandingRow(BaseModel):
+    rank: int
+    player: PlayerOut
+    score: float
+    wins: int
+    draws: int
+    losses: int
+    buchholz: float
+    performance: int
+    games_played: int
+
+
+class StandingsOut(BaseModel):
+    visible: bool
+    standings: list[StandingRow] = []
+
+
+# ── Settings ──
+
+class TournamentSettingsOut(BaseModel):
+    show_standings: bool
+
+    class Config:
+        from_attributes = True

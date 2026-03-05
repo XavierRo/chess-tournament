@@ -2,10 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, timezone
 from app.database import get_db
-from app.models import Player, Round, Pairing, PairingStatus, PairingResult, RoundStatus
+from app.models import Player, Round, Pairing, PairingStatus, PairingResult, RoundStatus, TournamentSettings
 from app.schemas import (
     RoundOut, PairingOut, ResultSubmit, TournamentStats,
     MyTournament, MyGameHistory, PlayerOut,
+    StandingsOut, StandingRow, TournamentSettingsOut,
 )
 from app.auth import get_current_player
 
@@ -215,3 +216,136 @@ def get_my_tournament(
         current_pairing=current_pairing,
         history=history,
     )
+
+
+@router.get("/settings/tournament", response_model=TournamentSettingsOut)
+def get_tournament_settings(db: Session = Depends(get_db)):
+    """Get tournament display settings."""
+    s = db.query(TournamentSettings).first()
+    if not s:
+        s = TournamentSettings(id=1, show_standings=False)
+        db.add(s)
+        db.commit()
+        db.refresh(s)
+    return s
+
+
+@router.get("/standings/all", response_model=StandingsOut)
+def get_standings(db: Session = Depends(get_db)):
+    """
+    Compute full standings with Buchholz and performance.
+    Returns empty if admin has not enabled standings visibility.
+    """
+    # Check visibility
+    settings_row = db.query(TournamentSettings).first()
+    if not settings_row:
+        settings_row = TournamentSettings(id=1, show_standings=False)
+        db.add(settings_row)
+        db.commit()
+
+    if not settings_row.show_standings:
+        return StandingsOut(visible=False, standings=[])
+
+    # Load all players and validated pairings
+    all_players = db.query(Player).filter(Player.is_active == True).all()
+    all_pairings = (
+        db.query(Pairing)
+        .filter(Pairing.status.in_([PairingStatus.VALIDATED.value, PairingStatus.BYE.value]))
+        .all()
+    )
+
+    # Build lookup: player_id -> {score, opponents_ids, wins, draws, losses, opp_ratings, games}
+    player_data = {}
+    for p in all_players:
+        player_data[p.id] = {
+            "player": p,
+            "score": 0.0,
+            "wins": 0,
+            "draws": 0,
+            "losses": 0,
+            "opponent_ids": [],
+            "opponent_ratings": [],  # for performance calc
+            "games_played": 0,
+        }
+
+    for pairing in all_pairings:
+        wid = pairing.white_player_id
+        bid = pairing.black_player_id
+
+        if pairing.status == PairingStatus.BYE.value:
+            if wid in player_data:
+                player_data[wid]["score"] += 1.0
+                player_data[wid]["wins"] += 1
+                player_data[wid]["games_played"] += 1
+            continue
+
+        if wid not in player_data or bid not in player_data:
+            continue
+
+        player_data[wid]["games_played"] += 1
+        player_data[bid]["games_played"] += 1
+        player_data[wid]["opponent_ids"].append(bid)
+        player_data[bid]["opponent_ids"].append(wid)
+
+        # Get opponent ratings for performance
+        if bid in player_data:
+            player_data[wid]["opponent_ratings"].append(player_data[bid]["player"].lichess_rating)
+        if wid in player_data:
+            player_data[bid]["opponent_ratings"].append(player_data[wid]["player"].lichess_rating)
+
+        if pairing.result == PairingResult.WHITE_WINS.value:
+            player_data[wid]["score"] += 1.0
+            player_data[wid]["wins"] += 1
+            player_data[bid]["losses"] += 1
+        elif pairing.result == PairingResult.BLACK_WINS.value:
+            player_data[bid]["score"] += 1.0
+            player_data[bid]["wins"] += 1
+            player_data[wid]["losses"] += 1
+        elif pairing.result == PairingResult.DRAW.value:
+            player_data[wid]["score"] += 0.5
+            player_data[bid]["score"] += 0.5
+            player_data[wid]["draws"] += 1
+            player_data[bid]["draws"] += 1
+
+    # Compute Buchholz: sum of opponents' scores
+    for pid, data in player_data.items():
+        buchholz = 0.0
+        for opp_id in data["opponent_ids"]:
+            if opp_id in player_data:
+                buchholz += player_data[opp_id]["score"]
+        data["buchholz"] = buchholz
+
+    # Compute performance: avg opponent rating + bonus
+    # Simplified: avg_opp_rating + 400 * (wins - losses) / games
+    for pid, data in player_data.items():
+        if data["opponent_ratings"] and data["games_played"] > 0:
+            avg_opp = sum(data["opponent_ratings"]) / len(data["opponent_ratings"])
+            perf = avg_opp + 400 * (data["wins"] - data["losses"]) / data["games_played"]
+            data["performance"] = round(perf)
+        else:
+            data["performance"] = data["player"].lichess_rating
+
+    # Sort: score desc, then buchholz desc, then wins desc, then rating desc
+    sorted_players = sorted(
+        player_data.values(),
+        key=lambda d: (-d["score"], -d["buchholz"], -d["wins"], -d["player"].lichess_rating),
+    )
+
+    standings = []
+    for rank, data in enumerate(sorted_players, 1):
+        p = data["player"]
+        player_out = PlayerOut.model_validate(p)
+        player_out.score = data["score"]
+        standings.append(StandingRow(
+            rank=rank,
+            player=player_out,
+            score=data["score"],
+            wins=data["wins"],
+            draws=data["draws"],
+            losses=data["losses"],
+            buchholz=data["buchholz"],
+            performance=data["performance"],
+            games_played=data["games_played"],
+        ))
+
+    return StandingsOut(visible=True, standings=standings)

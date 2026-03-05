@@ -119,6 +119,11 @@ class ApiClient {
   rejectResult(pairingId) { return this.post(`/admin/pairings/${pairingId}/reject`, null, true); }
   adminSetResult(data) { return this.post("/admin/pairings/admin-result", data, true); }
   importLichessResults(roundNum) { return this.post(`/admin/rounds/${roundNum}/import-lichess`, null, true); }
+  toggleStandings() { return this.post("/admin/settings/toggle-standings", null, true); }
+
+  // ── Standings & Settings ──
+  getStandings() { return this.get("/rounds/standings/all"); }
+  getSettings() { return this.get("/rounds/settings/tournament"); }
 }
 
 const api = new ApiClient();
