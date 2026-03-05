@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: chess-config
+  namespace: chess-tournament
+data:
+  # ─── Backend config ───
+  DATABASE_URL: "sqlite:///./data/tournament.db"
+  # ─── À MODIFIER avec votre domaine réel ───
+  FRONTEND_URL: "https://chess.cirad.fr"
+  LICHESS_REDIRECT_URI: "https://chess.cirad.fr/auth/callback"
+
+  # ─── Frontend runtime config (monté dans le container frontend) ───
+  # API_URL vide = même domaine, l'Ingress route /api vers le backend
+  # Si frontend et backend sont sur des domaines différents, mettre l'URL complète
+  config.js: |
+    // CIRAD Chess Open - Runtime Configuration
+    window.__CONFIG__ = {
+      API_URL: "",
+    };

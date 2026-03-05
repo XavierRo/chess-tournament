@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chess-backend
+  namespace: chess-tournament
+  labels:
+    app: cirad-chess
+    component: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cirad-chess
+      component: backend
+  template:
+    metadata:
+      labels:
+        app: cirad-chess
+        component: backend
+    spec:
+      containers:
+        - name: backend
+          image: rg.fr-par.scw.cloud/chess-tournament/chess-backend:latest
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: chess-config
+                  key: DATABASE_URL
+            - name: FRONTEND_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: chess-config
+                  key: FRONTEND_URL
+            - name: LICHESS_REDIRECT_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: chess-config
+                  key: LICHESS_REDIRECT_URI
+            - name: ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: chess-secrets
+                  key: ADMIN_TOKEN
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: chess-secrets
+                  key: SECRET_KEY
+            - name: LICHESS_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: chess-secrets
+                  key: LICHESS_CLIENT_ID
+            - name: LICHESS_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: chess-secrets
+                  key: LICHESS_CLIENT_SECRET
+          volumeMounts:
+            - name: chess-data
+              mountPath: /app/data
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+      volumes:
+        - name: chess-data
+          persistentVolumeClaim:
+            claimName: chess-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chess-backend
+  namespace: chess-tournament
+  labels:
+    app: cirad-chess
+    component: backend
+spec:
+  selector:
+    app: cirad-chess
+    component: backend
+  ports:
+    - port: 8000
+      targetPort: 8000
+      protocol: TCP

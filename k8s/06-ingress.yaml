@@ -1,0 +1,42 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: chess-ingress
+  namespace: chess-tournament
+  labels:
+    app: cirad-chess
+  annotations:
+    # ─── Décommentez selon votre ingress controller ───
+    # nginx:
+    # kubernetes.io/ingress.class: nginx
+    # nginx.ingress.kubernetes.io/rewrite-target: /
+    # traefik:
+    # kubernetes.io/ingress.class: traefik
+    # cert-manager (HTTPS automatique):
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  # ─── Décommentez pour HTTPS ───
+  # tls:
+  #   - hosts:
+  #       - chess.cirad.fr
+  #     secretName: chess-tls
+  rules:
+    - host: chess.cirad.fr  # ← À MODIFIER avec votre domaine
+      http:
+        paths:
+          # /api/* → backend
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: chess-backend
+                port:
+                  number: 8000
+          # Tout le reste → frontend
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: chess-frontend
+                port:
+                  number: 3000
