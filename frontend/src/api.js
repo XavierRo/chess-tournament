@@ -1,4 +1,4 @@
-const API_URL = process.env.REACT_APP_API_URL || "http://localhost:8000";
+const API_URL = (window.__CONFIG__ && window.__CONFIG__.API_URL) || "http://localhost:8000";
 
 class ApiClient {
   constructor() {

@@ -23,8 +23,8 @@ services:
     container_name: cirad-chess-ui
     ports:
       - "3000:3000"
-    environment:
-      - REACT_APP_API_URL=${API_URL:-http://localhost:8000}
+    volumes:
+      - ./config.js:/app/build/config.js:ro
     depends_on:
       - backend
     restart: unless-stopped
