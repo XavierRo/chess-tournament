@@ -141,11 +141,18 @@ export default function App() {
     }
   }, []);
 
-  const handleAdminConnect = () => {
+  const handleAdminConnect = async () => {
     api.setAdminToken(adminTokenInput);
-    setAdminMode(true);
-    setMessage({ type: "success", text: "Admin connected" });
-    setTimeout(() => setMessage(null), 3000);
+    try {
+      // Verify token by calling an admin endpoint
+      await api.getPendingResults();
+      setAdminMode(true);
+      showMsg("success", "Admin connected");
+    } catch (e) {
+      api.setAdminToken(null);
+      setAdminMode(false);
+      showMsg("error", lang === "fr" ? "Token admin invalide" : "Invalid admin token");
+    }
   };
 
   const showMsg = (type, text) => {
