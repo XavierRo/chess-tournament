@@ -47,6 +47,7 @@ export default function App() {
   const [theme, setTheme] = useState("dark");
   const [activeTab, setActiveTab] = useState("dashboard");
   const [player, setPlayer] = useState(null);
+  const [isTeamMember, setIsTeamMember] = useState(false);
   const [adminMode, setAdminMode] = useState(false);
   const [adminTokenInput, setAdminTokenInput] = useState("");
 
@@ -128,16 +129,21 @@ export default function App() {
     } catch (e) { console.error(e); }
   };
 
-  // Handle OAuth callback
+  // Handle OAuth PKCE callback (code + state from Lichess redirect)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
-    if (code) {
-      api.lichessCallback(code).then(data => {
+    const state = params.get("state");
+    if (code && state) {
+      api.lichessCallback(code, state).then(data => {
         api.setToken(data.access_token);
         setPlayer(data.player);
+        setIsTeamMember(data.is_team_member || false);
         window.history.replaceState({}, "", window.location.pathname);
-      }).catch(console.error);
+      }).catch(e => {
+        console.error("OAuth callback failed:", e);
+        window.history.replaceState({}, "", window.location.pathname);
+      });
     }
   }, []);
 
@@ -261,13 +267,14 @@ export default function App() {
   );
 
   const standingsVisible = standings?.visible || adminMode;
+  const hasFullAccess = isTeamMember || adminMode;
 
   const tabList = [
     { id: "dashboard", label: L.dashboard, icon: "♟" },
-    ...(player ? [{ id: "mytournament", label: L.mytournament, icon: "♚" }] : []),
-    { id: "pairings", label: L.pairings, icon: "⚔" },
-    ...(standingsVisible ? [{ id: "standings", label: L.standings, icon: "🏆" }] : []),
-    { id: "players", label: L.players, icon: "👥" },
+    ...(player && hasFullAccess ? [{ id: "mytournament", label: L.mytournament, icon: "♚" }] : []),
+    ...(hasFullAccess ? [{ id: "pairings", label: L.pairings, icon: "⚔" }] : []),
+    ...(hasFullAccess && standingsVisible ? [{ id: "standings", label: L.standings, icon: "🏆" }] : []),
+    ...(hasFullAccess ? [{ id: "players", label: L.players, icon: "👥" }] : []),
     ...(adminMode ? [{ id: "admin", label: L.admin, icon: "⚙" }] : []),
   ];
 
@@ -367,6 +374,29 @@ export default function App() {
         {/* ═══════ DASHBOARD ═══════ */}
         {activeTab === "dashboard" && (
           <div>
+            {/* Team membership banner */}
+            {player && !isTeamMember && !adminMode && (
+              <Card th={th} style={{ padding: 20, marginBottom: 20, border: `1px solid ${th.yellowBg}` }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <span style={{ fontSize: 24 }}>🔒</span>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4, color: th.yellow }}>
+                      {lang === "fr" ? "Accès restreint" : "Restricted access"}
+                    </div>
+                    <div style={{ fontSize: 12, color: th.textMuted, lineHeight: 1.5 }}>
+                      {lang === "fr"
+                        ? "Vous êtes connecté mais vous n'êtes pas membre du club ASCC Échecs sur Lichess. Rejoignez le club pour accéder aux appariements, résultats et à votre espace personnel."
+                        : "You are logged in but not a member of the ASCC Chess club on Lichess. Join the club to access pairings, results and your personal space."}
+                    </div>
+                    <a href="https://lichess.org/team/ascc-echecs" target="_blank" rel="noopener noreferrer"
+                      style={{ display: "inline-block", marginTop: 10, padding: "6px 16px", background: th.accent, color: "#fff", borderRadius: 6, fontSize: 12, fontWeight: 700, textDecoration: "none" }}>
+                      {lang === "fr" ? "♟ Rejoindre le club sur Lichess" : "♟ Join the club on Lichess"}
+                    </a>
+                  </div>
+                </div>
+              </Card>
+            )}
+
             {/* Stats */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16, marginBottom: 24 }}>
               {[
@@ -657,7 +687,7 @@ export default function App() {
                           ) : <span style={{ color: th.textFaint, fontStyle: "italic" }}>— {L.exempt.toLowerCase()} —</span>}
                         </td>
                         <td style={{ padding: "14px 16px" }}>
-                          <span style={{ fontWeight: 800, fontSize: 15, color: p.result === "bye" ? th.textMuted : p.result ? th.text : th.textGhost }}>
+                          <span style={{ fontWeight: 800, fontSize: 15, color: p.result === "bye" ? th.textMuted : p.result?.includes("F") ? th.red : p.result ? th.text : th.textGhost }}>
                             {p.result === "bye" ? "1-0 (bye)" : p.result || "—"}
                           </span>
                           {p.game_url && <a href={p.game_url} style={{ marginLeft: 8, color: th.accent, fontSize: 10, textDecoration: "none" }}>🔗</a>}
@@ -868,9 +898,16 @@ export default function App() {
                       <label style={{ fontSize: 11, color: th.textFaint, whiteSpace: "nowrap" }}>{L.selectWhiteResult}:</label>
                       <select value={adminResult} onChange={e => setAdminResult(e.target.value)} style={{ ...input, flex: 1 }}>
                         <option value="">—</option>
-                        <option value="1-0">1-0</option>
-                        <option value="½-½">½-½</option>
-                        <option value="0-1">0-1</option>
+                        <optgroup label={lang === "fr" ? "Résultats" : "Results"}>
+                          <option value="1-0">1-0</option>
+                          <option value="½-½">½-½</option>
+                          <option value="0-1">0-1</option>
+                        </optgroup>
+                        <optgroup label={lang === "fr" ? "Forfaits" : "Forfeits"}>
+                          <option value="1-0 F">1-0 F ({lang === "fr" ? "forfait Noirs" : "Black forfeit"})</option>
+                          <option value="0-1 F">0-1 F ({lang === "fr" ? "forfait Blancs" : "White forfeit"})</option>
+                          <option value="0-0 F">0-0 F ({lang === "fr" ? "double forfait" : "double forfeit"})</option>
+                        </optgroup>
                       </select>
                     </div>
                     <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, color: th.textFaint, marginBottom: 8 }}>

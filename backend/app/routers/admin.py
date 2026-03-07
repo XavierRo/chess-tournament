@@ -326,7 +326,7 @@ def admin_submit_result(data: AdminResultSubmit, db: Session = Depends(get_db)):
     if not pairing:
         raise HTTPException(status_code=404, detail="Pairing not found")
 
-    valid_results = ["1-0", "0-1", "½-½"]
+    valid_results = ["1-0", "0-1", "½-½", "1-0 F", "0-1 F", "0-0 F"]
     if data.result not in valid_results:
         raise HTTPException(status_code=400, detail=f"Invalid result. Must be one of: {valid_results}")
 

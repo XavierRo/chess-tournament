@@ -2,6 +2,8 @@ FROM node:22-slim AS builder
 WORKDIR /app
 COPY package.json ./
 RUN npm install
+COPY index.html ./
+COPY vite.config.js ./
 COPY public/ public/
 COPY src/ src/
 RUN npm run build

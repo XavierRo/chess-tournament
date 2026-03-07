@@ -73,7 +73,7 @@ class ApiClient {
 
   // ── Auth ──
   getLichessAuthUrl() { return this.get("/auth/lichess/url"); }
-  lichessCallback(code) { return this.get(`/auth/lichess/callback?code=${code}`); }
+  lichessCallback(code, state) { return this.get(`/auth/lichess/callback?code=${code}&state=${state}`); }
   getMe() { return this.get("/auth/me"); }
 
   // ── Players ──

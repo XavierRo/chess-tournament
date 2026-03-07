@@ -54,11 +54,11 @@ spec:
                 secretKeyRef:
                   name: chess-secrets
                   key: LICHESS_CLIENT_ID
-            - name: LICHESS_CLIENT_SECRET
+            - name: LICHESS_TEAM_ID
               valueFrom:
-                secretKeyRef:
-                  name: chess-secrets
-                  key: LICHESS_CLIENT_SECRET
+                configMapKeyRef:
+                  name: chess-config
+                  key: LICHESS_TEAM_ID
           volumeMounts:
             - name: chess-data
               mountPath: /app/data

@@ -1,8 +1,12 @@
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import init_db
 from app.routers import auth, players, rounds, admin
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("chess")
 
 app = FastAPI(
     title="CIRAD Chess Open API",

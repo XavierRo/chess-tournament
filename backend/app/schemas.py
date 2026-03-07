@@ -88,6 +88,7 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     player: PlayerOut
+    is_team_member: bool = False
 
 
 class LichessUser(BaseModel):

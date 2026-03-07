@@ -180,8 +180,10 @@ def get_my_tournament(
         if p.status == PairingStatus.VALIDATED.value and p.result:
             if p.result == PairingResult.DRAW.value:
                 draws += 1
-            elif (p.result == PairingResult.WHITE_WINS.value and is_white) or \
-                 (p.result == PairingResult.BLACK_WINS.value and not is_white):
+            elif p.result == PairingResult.DOUBLE_FORFEIT.value:
+                losses += 1
+            elif (p.result in (PairingResult.WHITE_WINS.value, PairingResult.WHITE_WINS_FORFEIT.value) and is_white) or \
+                 (p.result in (PairingResult.BLACK_WINS.value, PairingResult.BLACK_WINS_FORFEIT.value) and not is_white):
                 wins += 1
             else:
                 losses += 1
@@ -293,11 +295,11 @@ def get_standings(db: Session = Depends(get_db)):
         if wid in player_data:
             player_data[bid]["opponent_ratings"].append(player_data[wid]["player"].lichess_rating)
 
-        if pairing.result == PairingResult.WHITE_WINS.value:
+        if pairing.result in (PairingResult.WHITE_WINS.value, PairingResult.WHITE_WINS_FORFEIT.value):
             player_data[wid]["score"] += 1.0
             player_data[wid]["wins"] += 1
             player_data[bid]["losses"] += 1
-        elif pairing.result == PairingResult.BLACK_WINS.value:
+        elif pairing.result in (PairingResult.BLACK_WINS.value, PairingResult.BLACK_WINS_FORFEIT.value):
             player_data[bid]["score"] += 1.0
             player_data[bid]["wins"] += 1
             player_data[wid]["losses"] += 1
@@ -306,6 +308,10 @@ def get_standings(db: Session = Depends(get_db)):
             player_data[bid]["score"] += 0.5
             player_data[wid]["draws"] += 1
             player_data[bid]["draws"] += 1
+        elif pairing.result == PairingResult.DOUBLE_FORFEIT.value:
+            # 0-0 F : both lose, no points
+            player_data[wid]["losses"] += 1
+            player_data[bid]["losses"] += 1
 
     # Compute Buchholz: sum of opponents' scores
     for pid, data in player_data.items():

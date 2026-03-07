@@ -12,6 +12,9 @@ class PairingResult(str, enum.Enum):
     BLACK_WINS = "0-1"
     DRAW = "½-½"
     BYE = "bye"
+    WHITE_WINS_FORFEIT = "1-0 F"
+    BLACK_WINS_FORFEIT = "0-1 F"
+    DOUBLE_FORFEIT = "0-0 F"
 
 
 class PairingStatus(str, enum.Enum):
@@ -48,15 +51,16 @@ class Player(Base):
         total = 0.0
         for p in self.white_pairings:
             if p.status == PairingStatus.VALIDATED:
-                if p.result == PairingResult.WHITE_WINS:
+                if p.result in (PairingResult.WHITE_WINS, PairingResult.WHITE_WINS_FORFEIT):
                     total += 1.0
                 elif p.result == PairingResult.DRAW:
                     total += 0.5
+                # DOUBLE_FORFEIT = 0 points for both
             elif p.status == PairingStatus.BYE:
                 total += 1.0
         for p in self.black_pairings:
             if p.status == PairingStatus.VALIDATED:
-                if p.result == PairingResult.BLACK_WINS:
+                if p.result in (PairingResult.BLACK_WINS, PairingResult.BLACK_WINS_FORFEIT):
                     total += 1.0
                 elif p.result == PairingResult.DRAW:
                     total += 0.5

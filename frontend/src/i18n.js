@@ -44,6 +44,7 @@ const translations = {
     standings: "Classement", buchholz: "Buchholz", performance: "Performance",
     gamesPlayedShort: "Parties", showStandings: "Afficher le classement aux joueurs",
     standingsHidden: "Le classement n'est pas encore visible. L'administrateur l'activera prochainement.",
+    forfeit: "Forfait", doubleForfeit: "Double forfait", whiteForfeit: "Forfait Blancs", blackForfeit: "Forfait Noirs",
   },
   en: {
     dashboard: "Dashboard", mytournament: "My tournament", pairings: "Pairings",
@@ -90,6 +91,7 @@ const translations = {
     standings: "Standings", buchholz: "Buchholz", performance: "Performance",
     gamesPlayedShort: "Games", showStandings: "Show standings to players",
     standingsHidden: "Standings are not visible yet. The administrator will enable them soon.",
+    forfeit: "Forfeit", doubleForfeit: "Double forfeit", whiteForfeit: "White forfeit", blackForfeit: "Black forfeit",
   },
 };
 

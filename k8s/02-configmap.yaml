@@ -7,8 +7,9 @@ data:
   # ─── Backend config ───
   DATABASE_URL: "sqlite:///./data/tournament.db"
   # ─── À MODIFIER avec votre domaine réel ───
-  FRONTEND_URL: "https://chess.cirad.fr"
-  LICHESS_REDIRECT_URI: "https://chess.cirad.fr/auth/callback"
+  FRONTEND_URL: "https://chess-tournament.cirad.fr"
+  LICHESS_REDIRECT_URI: "https://chess-tournament.cirad.fr/auth/callback"
+  LICHESS_TEAM_ID: "ascc-echecs"
 
   # ─── Frontend runtime config (monté dans le container frontend) ───
   # API_URL vide = même domaine, l'Ingress route /api vers le backend
