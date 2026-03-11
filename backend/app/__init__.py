@@ -14,6 +14,9 @@ app = FastAPI(
     version="1.0.0",
 )
 
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=["*"])
+
 # CORS
 app.add_middleware(
     CORSMiddleware,
