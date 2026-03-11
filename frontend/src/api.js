@@ -79,6 +79,7 @@ class ApiClient {
   // ── Players ──
   getPlayers() { return this.get("/players"); }
   getPlayer(id) { return this.get(`/players/${id}`); }
+  getPlayerCard(id) { return this.get(`/players/${id}/tournament-card`); }
 
   // ── Rounds ──
   getRounds() { return this.get("/rounds"); }
@@ -107,6 +108,7 @@ class ApiClient {
     return res.json();
   }
   togglePlayerActive(id) { return this.patch(`/admin/players/${id}/toggle-active`, null, true); }
+  updatePlayer(id, data) { return this.patch(`/admin/players/${id}`, data, true); }
   deletePlayer(id) { return this.del(`/admin/players/${id}`, true); }
 
   initAllRounds() { return this.post("/admin/rounds/init-all", null, true); }

@@ -15,6 +15,12 @@ class PlayerCreate(PlayerBase):
     pass
 
 
+class PlayerUpdate(BaseModel):
+    name: Optional[str] = None
+    lichess_username: Optional[str] = None
+    email: Optional[str] = None
+
+
 class PlayerOut(PlayerBase):
     id: int
     lichess_rating: int

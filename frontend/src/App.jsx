@@ -83,6 +83,10 @@ export default function App() {
   const [adminIsOtb, setAdminIsOtb] = useState(false);
   const [adminGameUrl, setAdminGameUrl] = useState("");
   const [message, setMessage] = useState(null);
+  const [expandedPlayerId, setExpandedPlayerId] = useState(null);
+  const [playerCard, setPlayerCard] = useState(null);
+  const [editingPlayer, setEditingPlayer] = useState(null);
+  const [editForm, setEditForm] = useState({ name: "", lichess_username: "", email: "" });
 
   // ── Persist state to sessionStorage ──
   useEffect(() => { sessionStorage.setItem("chess_lang", lang); }, [lang]);
@@ -270,6 +274,43 @@ export default function App() {
       setTournamentSettings(res);
       loadStandings();
       showMsg("success", res.show_standings ? "Standings visible" : "Standings hidden");
+    } catch (e) { showMsg("error", e.message); }
+  };
+
+  const handleExpandPlayer = async (playerId) => {
+    if (expandedPlayerId === playerId) {
+      setExpandedPlayerId(null);
+      setPlayerCard(null);
+      setEditingPlayer(null);
+      return;
+    }
+    setExpandedPlayerId(playerId);
+    setPlayerCard(null);
+    setEditingPlayer(null);
+    try {
+      const card = await api.getPlayerCard(playerId);
+      setPlayerCard(card);
+    } catch (e) { console.error(e); }
+  };
+
+  const handleStartEdit = (p) => {
+    setEditingPlayer(p.id);
+    setEditForm({ name: p.name, lichess_username: p.lichess_username, email: p.email || "" });
+  };
+
+  const handleSaveEdit = async (playerId) => {
+    try {
+      await api.updatePlayer(playerId, editForm);
+      setEditingPlayer(null);
+      loadPlayers();
+      showMsg("success", lang === "fr" ? "Joueur mis à jour" : "Player updated");
+    } catch (e) { showMsg("error", e.message); }
+  };
+
+  const handleToggleActive = async (playerId) => {
+    try {
+      await api.togglePlayerActive(playerId);
+      loadPlayers();
     } catch (e) { showMsg("error", e.message); }
   };
 
@@ -843,31 +884,153 @@ export default function App() {
                 <tbody>
                   {filteredPlayers.map((p, i) => {
                     const isMe = player && p.lichess_username === player.lichess_username;
+                    const isExpanded = expandedPlayerId === p.id;
                     return (
-                      <tr key={p.id} style={{ borderBottom: `1px solid ${th.borderLight}`, background: isMe ? th.accentBg : i % 2 === 0 ? "transparent" : th.bgHover, borderLeft: isMe ? `3px solid ${th.accent}` : "3px solid transparent" }}>
-                        <td style={{ padding: "14px 16px", color: th.textFaint, fontWeight: 700 }}>{i + 1}</td>
-                        <td style={{ padding: "14px 16px" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                            <div style={{ width: 32, height: 32, borderRadius: "50%", background: `hsl(${p.id * 36}, 40%, ${theme === "dark" ? 25 : 65}%)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, flexShrink: 0, color: "#fff" }}>{p.name[0]}</div>
-                            <div>
-                              <div style={{ fontWeight: isMe ? 800 : 600, color: isMe ? th.accent : th.text }}>
-                                {p.name} {isMe && <span style={{ fontSize: 10, color: `${th.accent}80` }}>({L.you})</span>}
+                      <React.Fragment key={p.id}>
+                        <tr
+                          onClick={() => handleExpandPlayer(p.id)}
+                          style={{
+                            borderBottom: isExpanded ? "none" : `1px solid ${th.borderLight}`,
+                            background: isMe ? th.accentBg : i % 2 === 0 ? "transparent" : th.bgHover,
+                            borderLeft: isMe ? `3px solid ${th.accent}` : "3px solid transparent",
+                            cursor: "pointer",
+                          }}>
+                          <td style={{ padding: "14px 16px", color: th.textFaint, fontWeight: 700 }}>{i + 1}</td>
+                          <td style={{ padding: "14px 16px" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                              <div style={{ width: 32, height: 32, borderRadius: "50%", background: `hsl(${p.id * 36}, 40%, ${theme === "dark" ? 25 : 65}%)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, flexShrink: 0, color: "#fff" }}>{p.name[0]}</div>
+                              <div>
+                                <div style={{ fontWeight: isMe ? 800 : 600, color: isMe ? th.accent : th.text }}>
+                                  {p.name} {isMe && <span style={{ fontSize: 10, color: `${th.accent}80` }}>({L.you})</span>}
+                                  <span style={{ marginLeft: 6, fontSize: 10, color: th.textGhost }}>{isExpanded ? "▲" : "▼"}</span>
+                                </div>
+                                <a href={`https://lichess.org/@/${p.lichess_username}`} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} style={{ fontSize: 10, color: th.textFaint, textDecoration: "none" }}>lichess.org/@/{p.lichess_username} ↗</a>
                               </div>
-                              <a href={`https://lichess.org/@/${p.lichess_username}`} target="_blank" rel="noopener noreferrer" style={{ fontSize: 10, color: th.textFaint, textDecoration: "none" }}>lichess.org/@/{p.lichess_username} ↗</a>
                             </div>
-                          </div>
-                        </td>
-                        <td style={{ padding: "14px 16px", color: th.textMuted, fontWeight: 600 }}>{p.lichess_rating}</td>
-                        <td style={{ padding: "14px 16px", color: th.textFaint, fontSize: 11 }}>{p.email || "—"}</td>
-                        <td style={{ padding: "14px 16px", color: th.textFaint, fontSize: 12 }}>
-                          {new Date(p.joined_at).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "short" })}
-                        </td>
-                        <td style={{ padding: "14px 16px" }}>
-                          <span style={{ background: p.is_active ? th.greenBg : th.yellowBg, color: p.is_active ? th.green : th.yellow, padding: "2px 8px", borderRadius: 20, fontSize: 10, fontWeight: 600, textTransform: "uppercase" }}>
-                            {p.is_active ? L.active : L.absent}
-                          </span>
-                        </td>
-                      </tr>
+                          </td>
+                          <td style={{ padding: "14px 16px", color: th.textMuted, fontWeight: 600 }}>{p.lichess_rating}</td>
+                          <td style={{ padding: "14px 16px", color: th.textFaint, fontSize: 11 }}>{p.email || "—"}</td>
+                          <td style={{ padding: "14px 16px", color: th.textFaint, fontSize: 12 }}>
+                            {new Date(p.joined_at).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "short" })}
+                          </td>
+                          <td style={{ padding: "14px 16px" }}>
+                            <span style={{ background: p.is_active ? th.greenBg : th.yellowBg, color: p.is_active ? th.green : th.yellow, padding: "2px 8px", borderRadius: 20, fontSize: 10, fontWeight: 600, textTransform: "uppercase" }}>
+                              {p.is_active ? L.active : L.absent}
+                            </span>
+                          </td>
+                        </tr>
+
+                        {/* ── Expanded row: tournament card + admin edit ── */}
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={6} style={{ padding: 0, borderBottom: `1px solid ${th.borderLight}` }}>
+                              <div style={{ padding: "16px 20px", background: `${th.accent}05`, borderTop: `1px solid ${th.accentBorder}` }}>
+
+                                {/* Admin edit form */}
+                                {adminMode && (
+                                  <div style={{ marginBottom: 16, padding: 16, background: th.bgCard, border: `1px solid ${th.borderLight}`, borderRadius: 8 }}>
+                                    {editingPlayer === p.id ? (
+                                      <div>
+                                        <div style={{ fontSize: 11, fontWeight: 700, color: th.blue, marginBottom: 10, textTransform: "uppercase", letterSpacing: "1px" }}>
+                                          ✏️ {lang === "fr" ? "Modifier le joueur" : "Edit player"}
+                                        </div>
+                                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 10 }}>
+                                          <div>
+                                            <label style={{ fontSize: 10, color: th.textFaint, display: "block", marginBottom: 2 }}>{lang === "fr" ? "Nom" : "Name"}</label>
+                                            <input value={editForm.name} onChange={e => setEditForm({ ...editForm, name: e.target.value })} style={input} />
+                                          </div>
+                                          <div>
+                                            <label style={{ fontSize: 10, color: th.textFaint, display: "block", marginBottom: 2 }}>Lichess</label>
+                                            <input value={editForm.lichess_username} onChange={e => setEditForm({ ...editForm, lichess_username: e.target.value })} style={input} />
+                                          </div>
+                                          <div>
+                                            <label style={{ fontSize: 10, color: th.textFaint, display: "block", marginBottom: 2 }}>{L.email}</label>
+                                            <input value={editForm.email} onChange={e => setEditForm({ ...editForm, email: e.target.value })} style={input} />
+                                          </div>
+                                        </div>
+                                        <div style={{ display: "flex", gap: 8 }}>
+                                          <Btn bg={th.green} color="#fff" border={th.green} onClick={() => handleSaveEdit(p.id)} style={{ fontSize: 11, padding: "6px 16px" }}>
+                                            ✓ {lang === "fr" ? "Enregistrer" : "Save"}
+                                          </Btn>
+                                          <Btn bg={th.bgHover} color={th.textMuted} border={th.border} onClick={() => setEditingPlayer(null)} style={{ fontSize: 11, padding: "6px 16px" }}>
+                                            {lang === "fr" ? "Annuler" : "Cancel"}
+                                          </Btn>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                                        <Btn bg={th.bgHover} color={th.blue} border={`${th.blue}30`} onClick={() => handleStartEdit(p)} style={{ fontSize: 11, padding: "6px 12px" }}>
+                                          ✏️ {lang === "fr" ? "Modifier" : "Edit"}
+                                        </Btn>
+                                        <Btn bg={p.is_active ? th.yellowBg : th.greenBg} color={p.is_active ? th.yellow : th.green} border={p.is_active ? `${th.yellow}30` : `${th.green}30`} onClick={() => handleToggleActive(p.id)} style={{ fontSize: 11, padding: "6px 12px" }}>
+                                          {p.is_active ? `⏸ ${lang === "fr" ? "Marquer absent" : "Mark absent"}` : `▶ ${lang === "fr" ? "Réactiver" : "Reactivate"}`}
+                                        </Btn>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+
+                                {/* Tournament card: match history */}
+                                {playerCard && playerCard.player.id === p.id ? (
+                                  <div>
+                                    {/* Stats summary */}
+                                    <div style={{ display: "flex", gap: 16, marginBottom: 12 }}>
+                                      {[
+                                        { label: L.score, value: playerCard.score, color: th.accent },
+                                        { label: L.wins, value: playerCard.wins, color: th.green },
+                                        { label: L.draws, value: playerCard.draws, color: th.yellow },
+                                        { label: L.losses, value: playerCard.losses, color: th.red },
+                                      ].map((s, j) => (
+                                        <div key={j} style={{ textAlign: "center", padding: "8px 14px", background: th.bgCard, border: `1px solid ${th.borderLight}`, borderRadius: 8 }}>
+                                          <div style={{ fontSize: 20, fontWeight: 800, color: s.color }}>{s.value}</div>
+                                          <div style={{ fontSize: 9, color: th.textFaint, letterSpacing: "1px" }}>{s.label}</div>
+                                        </div>
+                                      ))}
+                                    </div>
+
+                                    {/* Match list */}
+                                    {playerCard.history.length > 0 ? playerCard.history.map((game, j) => {
+                                      const won = (game.result === "1-0" && game.color === "white") || (game.result === "0-1" && game.color === "black") || (game.result === "1-0 F" && game.color === "white") || (game.result === "0-1 F" && game.color === "black");
+                                      const draw = game.result === "½-½";
+                                      const pending = !game.result;
+                                      const forfeit = game.result?.includes("F");
+                                      return (
+                                        <div key={j} style={{ display: "flex", alignItems: "center", padding: "8px 12px", borderRadius: 6, marginBottom: 4, background: th.bgCard, border: `1px solid ${th.borderLight}` }}>
+                                          <div style={{
+                                            width: 28, height: 28, borderRadius: 6, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800,
+                                            background: pending ? th.blueBg : won ? th.greenBg : draw ? th.yellowBg : th.redBg,
+                                            color: pending ? th.blue : won ? th.green : draw ? th.yellow : th.red,
+                                          }}>{pending ? "?" : won ? "W" : draw ? "D" : "L"}</div>
+                                          <div style={{ marginLeft: 10, flex: 1, fontSize: 12 }}>
+                                            <span style={{ color: th.textFaint }}>R{game.round_number}</span>
+                                            <span style={{ margin: "0 6px", color: th.textGhost }}>•</span>
+                                            <span>{game.color === "white" ? "⬜" : "⬛"}</span>
+                                            <span style={{ margin: "0 6px" }}>{L.vs}</span>
+                                            <a href={`https://lichess.org/@/${game.opponent_lichess}`} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} style={{ color: th.text, textDecoration: "none", fontWeight: 600 }}>{game.opponent_name}</a>
+                                            <span style={{ color: th.textFaint, marginLeft: 4, fontSize: 10 }}>({game.opponent_rating})</span>
+                                            {game.game_url && <a href={game.game_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} style={{ marginLeft: 6, color: th.accent, fontSize: 10, textDecoration: "none" }}>🔗</a>}
+                                          </div>
+                                          <div style={{ fontWeight: 800, fontSize: 13, color: forfeit ? th.red : pending ? th.textGhost : won ? th.green : draw ? th.yellow : th.red }}>
+                                            {pending ? "—" : game.result}
+                                          </div>
+                                        </div>
+                                      );
+                                    }) : (
+                                      <div style={{ textAlign: "center", padding: 12, color: th.textFaint, fontSize: 12 }}>
+                                        {lang === "fr" ? "Aucune partie jouée" : "No games played"}
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : expandedPlayerId === p.id ? (
+                                  <div style={{ textAlign: "center", padding: 16, color: th.textFaint, fontSize: 12 }}>
+                                    {lang === "fr" ? "Chargement..." : "Loading..."}
+                                  </div>
+                                ) : null}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>

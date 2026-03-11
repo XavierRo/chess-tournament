@@ -8,7 +8,7 @@ from typing import Optional
 from app.database import get_db
 from app.models import Player, Round, Pairing, PairingStatus, PairingResult, RoundStatus, TournamentSettings
 from app.schemas import (
-    PlayerCreate, PlayerOut, RoundCreate, RoundOut,
+    PlayerCreate, PlayerUpdate, PlayerOut, RoundCreate, RoundOut,
     AdminResultSubmit, PairingOut, TournamentSettingsOut,
 )
 from app.auth import require_admin
@@ -117,6 +117,38 @@ async def import_players_csv(
         "added_players": added,
         "errors": errors,
     }
+
+
+@router.patch("/players/{player_id}", response_model=PlayerOut)
+async def update_player(player_id: int, data: PlayerUpdate, db: Session = Depends(get_db)):
+    """Update a player's info (name, lichess_username, email)."""
+    player = db.query(Player).filter(Player.id == player_id).first()
+    if not player:
+        raise HTTPException(status_code=404, detail="Player not found")
+
+    if data.name is not None:
+        player.name = data.name
+    if data.email is not None:
+        player.email = data.email
+    if data.lichess_username is not None and data.lichess_username != player.lichess_username:
+        # Check uniqueness
+        existing = db.query(Player).filter(
+            Player.lichess_username.ilike(data.lichess_username),
+            Player.id != player_id,
+        ).first()
+        if existing:
+            raise HTTPException(status_code=409, detail=f"Lichess username '{data.lichess_username}' already taken")
+        player.lichess_username = data.lichess_username
+        # Update rating from Lichess
+        profile = await get_lichess_user(data.lichess_username)
+        if profile:
+            player.lichess_rating = extract_rating(profile)
+
+    db.commit()
+    db.refresh(player)
+    out = PlayerOut.model_validate(player)
+    out.score = player.score
+    return out
 
 
 @router.patch("/players/{player_id}/toggle-active", response_model=PlayerOut)
