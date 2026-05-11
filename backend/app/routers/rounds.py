@@ -249,7 +249,7 @@ def get_standings(db: Session = Depends(get_db)):
         return StandingsOut(visible=False, standings=[])
 
     # Load all players and validated pairings
-    all_players = db.query(Player).filter(Player.is_active == True).all()
+    all_players = db.query(Player).filter().all()
     all_pairings = (
         db.query(Pairing)
         .filter(Pairing.status.in_([PairingStatus.VALIDATED.value, PairingStatus.BYE.value]))
