@@ -31,10 +31,9 @@ nano .env
 Modifier les valeurs dans `.env` :
 
 - `ADMIN_TOKEN` : votre token admin secret
-- `SECRET_KEY` : une clé aléatoire pour signer les JWT
-- `LICHESS_CLIENT_ID` / `LICHESS_CLIENT_SECRET` : voir étape 2
+- `SECRET_KEY` : une clé aléatoire pour signer les JWT entre lichess et l'app
 
-### 2. Créer l'app Lichess OAuth2
+### 2. Lichess OAuth2
 
 1. Aller sur https://lichess.org/account/oauth/app
 2. Créer une nouvelle application :

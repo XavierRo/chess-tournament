@@ -17,7 +17,7 @@ from app.lichess import (
     get_lichess_user, extract_rating,
     get_games_between, determine_result_from_game,
 )
-
+from app.pairing_validator import validate_round
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 
@@ -266,6 +266,19 @@ def generate_round_pairings(round_number: int, db: Session = Depends(get_db)):
 
     return {"message": f"Generated {len(pairing_data)} pairings for round {round_number}"}
 
+
+@router.get("/rounds/{round_number}/validate-pairings")
+def validate_round_pairings(round_number: int, db: Session = Depends(get_db)):
+    """
+    Vérifie qu'un appariement de ronde respecte les règles du système suisse.
+    Retourne {valid, issues, stats}.
+    """
+    rnd = db.query(Round).filter(Round.round_number == round_number).first()
+    if not rnd:
+        raise HTTPException(status_code=404, detail="Round not found")
+
+    result = validate_round(db, round_number)
+    return result.to_dict()
 
 @router.delete("/rounds/{round_number}/pairings")
 def delete_round_pairings(round_number: int, db: Session = Depends(get_db)):
